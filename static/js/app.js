@@ -31,7 +31,7 @@
 
     function palette() {
         return {
-            primary: '#2563eb',
+            primary: cssVar('--nm-primary') || '#2563eb',
             teal: '#14b8a6',
             danger: '#ef4444',
             warning: '#f59e0b',
@@ -155,6 +155,15 @@
         });
     }
 
+    window.addEventListener('pageshow', function (event) {
+        if (!event.persisted) { return; }
+        document.querySelectorAll('button[type="submit"][disabled]').forEach(function (button) {
+            button.disabled = false;
+            var spinner = button.querySelector('.spinner-border');
+            if (spinner) { spinner.remove(); }
+        });
+    });
+
     window.NM = {
         /* fn(palette, baseOptions) -> Chart. Mavzu o'zgarganda qayta chiziladi. */
         chart: function (fn) {
@@ -186,6 +195,23 @@
                 new bootstrap.Tooltip(el);
             });
         }
+
+        /* CSP inline onclick/onchange'ni taqiqlaydi — o'rniga data-* atributlar */
+        document.addEventListener('change', function (event) {
+            if (event.target.matches('[data-autosubmit]')) { event.target.form.submit(); }
+        });
+        document.addEventListener('click', function (event) {
+            if (event.target.closest('[data-print]')) { window.print(); }
+        });
+
+        /* Gorizontal aylanadigan jadvallar klaviatura bilan ham aylansin */
+        document.querySelectorAll('.table-responsive').forEach(function (box) {
+            if (box.scrollWidth > box.clientWidth) {
+                box.tabIndex = 0;
+                box.setAttribute('role', 'region');
+                box.setAttribute('aria-label', 'Jadval, gorizontal aylantiriladi');
+            }
+        });
 
         showToasts();
         setupConfirm();

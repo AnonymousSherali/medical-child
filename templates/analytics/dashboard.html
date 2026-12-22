@@ -5,6 +5,7 @@
 {% block page_title %}Analitika{% endblock %}
 {% block page_subtitle %}Bo'lim bo'yicha umumiy klinik va laboratoriya ko'rsatkichlari{% endblock %}
 {% block page_actions %}
+{% if 'export_data' in can %}
 <div class="dropdown">
     <button class="btn btn-soft dropdown-toggle" data-bs-toggle="dropdown"><i class="fa-solid fa-download me-1"></i> Eksport</button>
     <ul class="dropdown-menu dropdown-menu-end shadow-sm">
@@ -12,6 +13,7 @@
         <li><a class="dropdown-item" href="{% url 'export-neuroprotein' %}"><i class="fa-solid fa-file-csv fa-fw me-2 text-primary"></i>Neyro-oqsillar (CSV)</a></li>
     </ul>
 </div>
+{% endif %}
 <a href="{% url 'report-list' %}" class="btn btn-primary"><i class="fa-solid fa-file-lines me-1"></i> Hisobotlar</a>
 {% endblock %}
 
@@ -115,7 +117,7 @@
                             <td>
                                 {% widthratio stat.abnormal stat.total 100 as percent %}
                                 <div class="d-flex align-items-center gap-2">
-                                    <div class="progress flex-grow-1" style="height: 8px;" role="progressbar" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="progress flex-grow-1" style="height: 8px;" role="progressbar" aria-label="{{ stat.label }}: chetlashganlar ulushi" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100">
                                         <div class="progress-bar bg-danger" style="width: {{ percent }}%"></div>
                                     </div>
                                     <span class="small text-body-secondary">{{ percent }}%</span>
@@ -176,7 +178,7 @@
 
 {% block extra_js %}
 {% include 'includes/chartjs.html' %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
     NM.chart(function (c, options) {
         var canvas = document.getElementById('proteinChart');
         var d = NM.readJSON('protein-data');

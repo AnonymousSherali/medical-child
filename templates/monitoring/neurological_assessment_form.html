@@ -37,7 +37,7 @@
 {% block submit_label %}Baholashni saqlash{% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
     /* Tutqanoq tavsifi faqat tutqanoq belgilanganda kerak */
     (function () {
         var box = document.getElementById('{{ form.seizure_activity.id_for_label }}');

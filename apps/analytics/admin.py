@@ -27,4 +27,3 @@ class StatisticsAdmin(admin.ModelAdmin):
         'abnormal_results'
     ]
     list_filter = ['date']
-    readonly_fields = ['date']

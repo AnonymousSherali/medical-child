@@ -132,7 +132,7 @@ class Patient(models.Model):
         verbose_name_plural = 'Bemorlar'
         ordering = ['-created_at']
         indexes = [
-            models.Index(fields=['is_active']),
+            models.Index(fields=['is_active', '-created_at']),
             models.Index(fields=['last_name', 'first_name']),
         ]
 

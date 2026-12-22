@@ -92,6 +92,8 @@ class NeuroProteinResultForm(forms.ModelForm):
 class BloodTestResultForm(forms.ModelForm):
     """Qon tahlili natijasi formasi"""
 
+    MEASURED = ('hemoglobin', 'rbc', 'wbc', 'platelets', 'glucose', 'creatinine', 'bilirubin')
+
     class Meta:
         model = BloodTestResult
         fields = [
@@ -113,11 +115,11 @@ class BloodTestResultForm(forms.ModelForm):
         cleaned = super().clean()
         measured = [
             cleaned.get(name)
-            for name in (
-                'hemoglobin', 'rbc', 'wbc', 'platelets',
-                'glucose', 'creatinine', 'bilirubin',
-            )
+            for name in self.MEASURED
         ]
-        if all(value is None for value in measured):
+        for name, value in zip(self.MEASURED, measured):
+            if value is not None and value < 0:
+                self.add_error(name, "Qiymat manfiy bo'lishi mumkin emas")
+        if not self.errors and all(value is None for value in measured):
             raise forms.ValidationError("Kamida bitta ko'rsatkichni kiriting")
         return cleaned

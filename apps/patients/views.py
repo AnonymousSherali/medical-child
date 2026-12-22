@@ -1,13 +1,18 @@
+from datetime import datetime, time, timedelta
+
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
+from apps.core.permissions import MANAGE_PATIENTS, WRITE_HISTORY, CapabilityRequiredMixin
+from apps.core.search import search_filter
 from apps.laboratory.models import LabTest, NeuroProteinResult
-from apps.monitoring.models import MonitoringSession
 
 from .forms import MedicalHistoryForm, PatientForm, PatientUpdateForm
 from .models import MedicalHistory, Patient
@@ -22,29 +27,30 @@ class DashboardView(LoginRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        return Patient.objects.filter(is_active=True).select_related('created_by')
+        return Patient.objects.filter(is_active=True)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        today = timezone.localdate()
-
-        # Bu qiymatlar template'da qattiq 0 bo'lib turgan edi
-        context['active_patient_count'] = Patient.objects.filter(is_active=True).count()
-        context['tests_today'] = LabTest.objects.filter(test_date__date=today).count()
-        context['abnormal_count'] = NeuroProteinResult.objects.filter(is_abnormal=True).count()
-        context['active_sessions'] = MonitoringSession.objects.filter(is_active=True).count()
-
-        # Grafik: faol bemorlar gestatsion yosh guruhlari bo'yicha (JSST tasnifi)
-        active = Patient.objects.filter(is_active=True)
+        # Bitta so'rov (avval 5 ta alohida COUNT edi). Guruhlar — JSST tasnifi.
+        age = Patient.objects.filter(is_active=True).aggregate(
+            total=Count('id'),
+            extreme=Count('id', filter=Q(gestational_age__lt=28)),
+            very=Count('id', filter=Q(gestational_age__gte=28, gestational_age__lt=32)),
+            late=Count('id', filter=Q(gestational_age__gte=32, gestational_age__lt=37)),
+            term=Count('id', filter=Q(gestational_age__gte=37)),
+        )
+        context['active_patient_count'] = age['total']
         context['gestation_chart'] = {
             'labels': ['< 28 hafta', '28–31 hafta', '32–36 hafta', '≥ 37 hafta'],
-            'values': [
-                active.filter(gestational_age__lt=28).count(),
-                active.filter(gestational_age__gte=28, gestational_age__lt=32).count(),
-                active.filter(gestational_age__gte=32, gestational_age__lt=37).count(),
-                active.filter(gestational_age__gte=37).count(),
-            ],
+            'values': [age['extreme'], age['very'], age['late'], age['term']],
         }
+
+        # `test_date__date=` indeksdan foydalana olmaydi, oraliq esa oladi
+        start = timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
+        context['tests_today'] = LabTest.objects.filter(
+            test_date__gte=start, test_date__lt=start + timedelta(days=1)
+        ).count()
+        context['abnormal_count'] = NeuroProteinResult.objects.filter(is_abnormal=True).count()
 
         # Shifokor e'tibori kerak bo'lgan so'nggi chetlashgan natijalar
         context['recent_alerts'] = (
@@ -63,15 +69,12 @@ class PatientListView(LoginRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = Patient.objects.select_related('created_by')
+        queryset = Patient.objects.all()
         query = self.request.GET.get('q', '').strip()
         if query:
-            queryset = queryset.filter(
-                Q(first_name__icontains=query)
-                | Q(last_name__icontains=query)
-                | Q(medical_record_number__icontains=query)
-                | Q(mother_name__icontains=query)
-            )
+            queryset = queryset.filter(search_filter(query, [
+                'first_name', 'last_name', 'medical_record_number', 'mother_name',
+            ]))
         status = self.request.GET.get('status')
         if status == 'active':
             queryset = queryset.filter(is_active=True)
@@ -92,17 +95,19 @@ class PatientDetailView(LoginRequiredMixin, DetailView):
     model = Patient
     template_name = 'patients/patient_detail.html'
     context_object_name = 'patient'
+    queryset = Patient.objects.select_related('created_by')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         patient = self.object
 
         # Bu bo'limlar sahifada umuman ko'rsatilmasdi
-        context['histories'] = patient.medical_histories.select_related('doctor')[:10]
+        context['histories'] = patient.medical_histories.select_related('doctor')
         context['lab_tests'] = patient.lab_tests.prefetch_related(
             'neuro_protein_results', 'blood_test_results'
         )[:10]
-        context['sessions'] = patient.monitoring_sessions.all()[:10]
+        context['lab_test_count'] = patient.lab_tests.count()
+        context['sessions'] = patient.monitoring_sessions.all()
         context['active_session'] = patient.monitoring_sessions.filter(is_active=True).first()
 
         # Grafik: har bir neyro-oqsil turi bo'yicha vaqt davomida o'zgarish
@@ -139,9 +144,10 @@ class PatientDetailView(LoginRequiredMixin, DetailView):
         return context
 
 
-class PatientCreateView(LoginRequiredMixin, SuccessMessageMixin, CreateView):
+class PatientCreateView(CapabilityRequiredMixin, SuccessMessageMixin, CreateView):
     """Yangi bemor qo'shish"""
 
+    capability = MANAGE_PATIENTS
     model = Patient
     form_class = PatientForm
     template_name = 'patients/patient_form.html'
@@ -155,21 +161,33 @@ class PatientCreateView(LoginRequiredMixin, SuccessMessageMixin, CreateView):
         return reverse('patient-detail', kwargs={'pk': self.object.pk})
 
 
-class PatientUpdateView(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
+class PatientUpdateView(CapabilityRequiredMixin, SuccessMessageMixin, UpdateView):
     """Bemor ma'lumotlarini yangilash"""
 
+    capability = MANAGE_PATIENTS
     model = Patient
     form_class = PatientUpdateForm
     template_name = 'patients/patient_form.html'
     success_message = "Bemor ma'lumotlari yangilandi"
 
+    @transaction.atomic
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if not self.object.is_active:
+            # Chiqarilgan bemorning monitoringi ochiq qolib ketmasin
+            for session in self.object.monitoring_sessions.filter(is_active=True):
+                session.close()
+                messages.info(self.request, 'Faol monitoring sessiyasi ham yakunlandi')
+        return response
+
     def get_success_url(self):
         return reverse('patient-detail', kwargs={'pk': self.object.pk})
 
 
-class MedicalHistoryCreateView(LoginRequiredMixin, SuccessMessageMixin, CreateView):
+class MedicalHistoryCreateView(CapabilityRequiredMixin, SuccessMessageMixin, CreateView):
     """Bemor tibbiy tarixiga yozuv qo'shish"""
 
+    capability = WRITE_HISTORY
     model = MedicalHistory
     form_class = MedicalHistoryForm
     template_name = 'patients/history_form.html'

@@ -7,7 +7,7 @@
 <li class="breadcrumb-item"><a href="{% url 'labtest-detail' lab_test.pk %}">{{ lab_test.get_test_type_display }}</a></li>
 <li class="breadcrumb-item active">Neyro-oqsil natijasi</li>
 {% endblock %}
-{% block page_title %}Neyro-oqsil natijasini kiritish{% endblock %}
+{% block page_title %}Neyro-oqsil natijasini {% if object %}tuzatish{% else %}kiritish{% endif %}{% endblock %}
 {% block page_subtitle %}NSE, S100B yoki GFAP qiymati{% endblock %}
 
 {% block form_context %}
@@ -36,9 +36,44 @@
     <div class="col-md-3">{{ form.unit|as_crispy_field }}</div>
     <div class="col-md-6">{{ form.reference_range_min|as_crispy_field }}</div>
     <div class="col-md-6">{{ form.reference_range_max|as_crispy_field }}</div>
+    {% if last_references %}
+    <div class="col-12 mb-3" id="lastReference" hidden>
+        <button type="button" class="btn btn-sm btn-soft"><i class="fa-solid fa-clock-rotate-left me-1"></i>Oxirgi kiritilgan me'yorni qo'yish: <strong></strong></button>
+        <div class="form-text">Shu bemorning gestatsion yoshi va tahlil usuliga mosligini tekshiring.</div>
+    </div>
+    {% endif %}
     <div class="col-12">{{ form.interpretation|as_crispy_field }}</div>
 </div>
 {% endblock %}
 
 {% block cancel_url %}{% url 'labtest-detail' lab_test.pk %}{% endblock %}
 {% block submit_label %}Natijani saqlash{% endblock %}
+
+{% block extra_js %}
+{% if last_references %}
+{{ last_references|json_script:"last-references" }}
+<script nonce="{{ request.csp_nonce }}">
+    (function () {
+        var refs = NM.readJSON('last-references'), box = document.getElementById('lastReference');
+        var type = document.getElementById('id_protein_type');
+        function field(name) { return document.getElementById('id_' + name); }
+        function show() {
+            var ref = refs[type.value];
+            box.hidden = !ref;
+            if (ref) {
+                var parts = [ref.min, ref.max].map(function (v) { return v === null ? '…' : parseFloat(v); });
+                box.querySelector('strong').textContent = parts.join(' – ') + ' ' + ref.unit;
+            }
+        }
+        type.addEventListener('change', show);
+        box.querySelector('button').addEventListener('click', function () {
+            var ref = refs[type.value];
+            field('unit').value = ref.unit;
+            field('reference_range_min').value = ref.min === null ? '' : parseFloat(ref.min);
+            field('reference_range_max').value = ref.max === null ? '' : parseFloat(ref.max);
+        });
+        show();
+    })();
+</script>
+{% endif %}
+{% endblock %}

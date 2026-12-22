@@ -6,9 +6,17 @@
 <li class="breadcrumb-item active">Kunlik statistika</li>
 {% endblock %}
 {% block page_title %}Kunlik statistika{% endblock %}
-{% block page_subtitle %}Har kuni saqlangan umumiy ko'rsatkichlar tarixi{% endblock %}
+{% block page_subtitle %}Hozirgi holat va har kuni saqlangan ko'rsatkichlar tarixi{% endblock %}
 
 {% block content %}
+<div class="row g-3 mb-4">
+    {% for label, value, icon in current_cards %}
+    <div class="col-6 col-xl-3"><div class="card nm-stat">
+        <span class="nm-icon-chip bg-primary-subtle text-primary-emphasis"><i class="fa-solid {{ icon }}"></i></span>
+        <span><span class="nm-stat-value d-block">{{ value }}</span><span class="nm-stat-label">{{ label }}</span></span>
+    </div></div>
+    {% endfor %}
+</div>
 <div class="card">
     {% if statistics %}
     <div class="table-responsive">
@@ -30,7 +38,7 @@
     {% include 'includes/pagination.html' %}
     {% else %}
     <div class="card-body">
-        {% include 'includes/empty_state.html' with icon='fa-calendar-days' title="Statistik yozuvlar yo'q" text="Kunlik yozuvlar admin panel orqali qo'shiladi. Joriy ko'rsatkichlar analitika sahifasida." %}
+        {% include 'includes/empty_state.html' with icon='fa-calendar-days' title="Statistik yozuvlar yo'q" text="Tarix har kuni 'python manage.py collect_statistics' buyrug'i bilan yig'iladi. Yuqorida hozirgi holat ko'rsatilgan." %}
     </div>
     {% endif %}
 </div>

@@ -3,25 +3,22 @@ URL configuration for NeuroMonitor project.
 """
 from django.contrib import admin
 from django.urls import path, include
-from django.conf import settings
-from django.conf.urls.static import static
 
-from apps.core.views import HelpView
+from apps.analytics.views import ProtectedMediaView
+from apps.core.views import AuditLogView, HelpView, healthz
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('yordam/', HelpView.as_view(), name='help'),
+    path('audit/', AuditLogView.as_view(), name='audit-log'),
+    path('media/<path:path>', ProtectedMediaView.as_view(), name='protected-media'),
+    path('healthz/', healthz, name='healthz'),
     path('', include('apps.patients.urls')),
     path('monitoring/', include('apps.monitoring.urls')),
     path('laboratory/', include('apps.laboratory.urls')),
     path('analytics/', include('apps.analytics.urls')),
     path('accounts/', include('apps.users.urls')),
 ]
-
-# Serve media files in development
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 
 # Admin site customization
 admin.site.site_header = "NeuroMonitor Admin"

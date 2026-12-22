@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
@@ -5,12 +6,13 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, UpdateView
 
-from .forms import CustomUserCreationForm, ProfileForm
+from .forms import PASSWORD_HELP, CustomUserCreationForm, ProfileForm
 
 
 class CustomLoginView(LoginView):
     template_name = 'users/login.html'
     redirect_authenticated_user = True
+    extra_context = {'lockout_minutes': settings.LOGIN_LOCKOUT_MINUTES}
 
 
 class CustomLogoutView(LogoutView):
@@ -61,4 +63,6 @@ class CustomPasswordChangeView(SuccessMessageMixin, PasswordChangeView):
         form = super().get_form(form_class)
         for field in form.fields.values():
             field.widget.attrs['class'] = 'form-control'
+        form.fields['old_password'].label = 'Joriy parol'
+        form.fields['new_password1'].help_text = PASSWORD_HELP
         return form

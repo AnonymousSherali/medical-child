@@ -71,8 +71,12 @@ class LabTest(models.Model):
 
     class Meta:
         verbose_name = 'Laboratoriya tahlili'
-        verbose_name_plural = 'Laboratoriya tahillari'
+        verbose_name_plural = 'Laboratoriya tahlillari'
         ordering = ['-test_date']
+        indexes = [
+            models.Index(fields=['-test_date']),
+            models.Index(fields=['is_completed', '-test_date']),
+        ]
 
     def __str__(self):
         return f"{self.patient} - {self.get_test_type_display()} ({self.test_date.strftime('%Y-%m-%d')})"
@@ -81,6 +85,15 @@ class LabTest(models.Model):
         from django.urls import reverse
 
         return reverse('labtest-detail', kwargs={'pk': self.pk})
+
+    @property
+    def missing_results(self):
+        """Natija kiritilishi shart bo'lgan tur uchun natija hali yo'qmi."""
+        if self.test_type in ('nse', 's100b', 'gfap'):
+            return not self.neuro_protein_results.all()
+        if self.test_type == 'blood':
+            return not self.blood_test_results.all()
+        return False
 
     @property
     def has_abnormal_results(self):
@@ -155,6 +168,7 @@ class NeuroProteinResult(models.Model):
         verbose_name = 'Neyro-oqsil natijasi'
         verbose_name_plural = 'Neyro-oqsil natijalari'
         ordering = ['-created_at']
+        indexes = [models.Index(fields=['is_abnormal', '-created_at'])]
 
     def __str__(self):
         return f"{self.get_protein_type_display()}: {self.value} {self.unit}"
@@ -179,12 +193,8 @@ class NeuroProteinResult(models.Model):
         # `is not None` ishlatiladi, chunki 0 ham to'g'ri me'yoriy chegara
         # bo'lishi mumkin — avvalgi `if min and max` uni e'tiborsiz qoldirardi.
         # Bitta chegara berilgan holat ham qo'llab-quvvatlanadi.
-        low = self.reference_range_min
-        high = self.reference_range_max
-        if self.value is not None and (low is not None or high is not None):
-            below = low is not None and self.value < low
-            above = high is not None and self.value > high
-            self.is_abnormal = below or above
+        # Me'yor olib tashlansa belgi ham olib tashlanadi (avval eski holatida qolib ketardi).
+        self.is_abnormal = self.deviation is not None
         super().save(*args, **kwargs)
 
 
@@ -224,7 +234,7 @@ class BloodTestResult(models.Model):
     platelets = models.DecimalField(
         max_digits=5,
         decimal_places=2,
-        verbose_name='Trombotsilar (10^9/L)',
+        verbose_name='Trombotsitlar (10^9/L)',
         null=True,
         blank=True
     )

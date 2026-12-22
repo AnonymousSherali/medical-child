@@ -7,7 +7,7 @@
 <li class="breadcrumb-item"><a href="{% url 'labtest-detail' lab_test.pk %}">{{ lab_test.get_test_type_display }}</a></li>
 <li class="breadcrumb-item active">Qon tahlili</li>
 {% endblock %}
-{% block page_title %}Qon tahlili natijasini kiritish{% endblock %}
+{% block page_title %}Qon tahlili natijasini {% if object %}tuzatish{% else %}kiritish{% endif %}{% endblock %}
 {% block page_subtitle %}Barcha maydonlar ixtiyoriy — faqat o'lchangan ko'rsatkichlarni kiriting{% endblock %}
 
 {% block form_context %}

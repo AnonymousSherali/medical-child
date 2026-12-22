@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from apps.patients.models import Patient
 
 
@@ -58,7 +59,7 @@ class Report(models.Model):
     file_type = models.CharField(
         max_length=10,
         choices=[('pdf', 'PDF'), ('xlsx', 'Excel')],
-        default='pdf',
+        default='xlsx',
         verbose_name='Fayl turi'
     )
 
@@ -92,7 +93,8 @@ class Statistics(models.Model):
     Statistik ma'lumotlar
     """
     date = models.DateField(
-        auto_now_add=True,
+        default=timezone.localdate,
+        unique=True,
         verbose_name='Sana'
     )
     total_patients = models.IntegerField(
@@ -119,3 +121,25 @@ class Statistics(models.Model):
 
     def __str__(self):
         return f"Statistika - {self.date}"
+
+    @classmethod
+    def current(cls):
+        """Hozirgi ko'rsatkichlar (saqlanmagan obyekt)."""
+        from apps.laboratory.models import LabTest, NeuroProteinResult
+
+        return cls(
+            total_patients=Patient.objects.count(),
+            active_patients=Patient.objects.filter(is_active=True).count(),
+            total_tests=LabTest.objects.count(),
+            abnormal_results=NeuroProteinResult.objects.filter(is_abnormal=True).count(),
+        )
+
+    @classmethod
+    def collect(cls):
+        """Bugungi yozuvni yaratadi yoki yangilaydi."""
+        now = cls.current()
+        stat, _ = cls.objects.update_or_create(date=now.date, defaults={
+            name: getattr(now, name)
+            for name in ('total_patients', 'active_patients', 'total_tests', 'abnormal_results')
+        })
+        return stat

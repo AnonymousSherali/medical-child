@@ -17,5 +17,7 @@ urlpatterns = [
         views.BloodTestResultCreateView.as_view(),
         name='blood-create',
     ),
+    path('results/neuroprotein/<int:pk>/edit/', views.NeuroProteinResultUpdateView.as_view(), name='neuroprotein-update'),
+    path('results/blood/<int:pk>/edit/', views.BloodTestResultUpdateView.as_view(), name='blood-update'),
     path('neuroprotein/', views.NeuroProteinResultListView.as_view(), name='neuroprotein-list'),
 ]

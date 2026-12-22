@@ -35,14 +35,30 @@ Chala tug'ilgan yangi tug'ilganlar markaziy asab tizimidagi perinatal shikastlan
 - Klinik o'rtachalar: gestatsion yosh, tug'ilish og'irligi, chala tug'ilganlar soni
 - Neyro-oqsillar bo'yicha taqsimot va chetlashish ulushi
 - CSV eksport (Excel'da ochiladi): bemorlar va neyro-oqsil natijalari
+- Excel (.xlsx) hisobotlar: bemor xulosasi, neyro-oqsillar trendi, davr statistikasi
+- Kunlik statistika tarixi (`collect_statistics` buyrug'i)
 
 ### 5. Foydalanuvchilar va xavfsizlik
-- Rolga asoslangan hisoblar: shifokor, hamshira, laborant, administrator
-- Yangi xodim hisobini faqat administrator yaratadi (o'z-o'zini ro'yxatdan o'tkazish yopiq)
-- Profil va parolni o'zgartirish sahifalari
-- Barcha sahifalar autentifikatsiya talab qiladi
-- CSRF, XSS va SQL injection himoyasi (Django standart mexanizmlari)
-- Admin panel barcha modellar uchun sozlangan
+
+| Amal | Shifokor | Hamshira | Laborant | Administrator |
+|---|:-:|:-:|:-:|:-:|
+| Ma'lumotlarni ko'rish | ✓ | ✓ | ✓ | ✓ |
+| Bemor qo'shish / tahrirlash | ✓ | — | — | ✓ |
+| Tibbiy tarixga yozuv | ✓ | ✓ | — | ✓ |
+| Monitoring, hayotiy ko'rsatkichlar | ✓ | ✓ | — | ✓ |
+| Nevrologik baholash | ✓ | — | — | ✓ |
+| Tahlil buyurtmasi | ✓ | — | — | ✓ |
+| Laboratoriya natijalari | ✓ | — | ✓ | ✓ |
+| Eksport va hisobotlar | ✓ | — | — | ✓ |
+| Audit jurnali | — | — | — | ✓ |
+
+Jadvalni o'zgartirish: `apps/core/permissions.py`.
+
+- Audit jurnali: kim, qachon, qaysi qiymatni nimadan nimaga o'zgartirgani, kirishlar va eksportlar
+- 5 marta xato paroldan keyin 15 daqiqalik blok (sayt va admin panel uchun)
+- Content-Security-Policy (nonce), tashqi CDN yo'q, bemor sahifalari keshlanmaydi
+- Hisobot fayllari faqat ruxsati bor xodimga beriladi
+- Yangi xodim hisobini faqat administrator yaratadi
 
 ### 6. Interfeys
 - Zamonaviy dizayn: yon menyu, yorug'/qorong'i rejim, mobil qurilmalarga moslashgan
@@ -52,130 +68,46 @@ Chala tug'ilgan yangi tug'ilganlar markaziy asab tizimidagi perinatal shikastlan
 - "Yordam va atamalar" sahifasi: ish tartibi, FAQ, tibbiy atamalar lug'ati (NSE, S100B, GFAP, Apgar)
 - Tibbiy maydonlar yonida tushuntirish belgilari, bemor kartasini chop etish
 
-### Rejadagi imkoniyatlar (hozircha amalga oshirilmagan)
-- PDF formatda hisobot generatsiyasi
-- Celery orqali fon vazifalari va avtomatik ogohlantirishlar
-- Sun'iy intellekt asosida xavf darajasini prognozlash
-- Laboratoriya tizimlaridan avtomatik import (REST API)
+### Hozircha yo'q
+- PDF hisobot (bemor kartasini brauzerdan PDF qilib chop etish mumkin)
+- Avtomatik ogohlantirishlar (SMS/email), xavfni prognozlash, tashqi laboratoriya tizimlaridan import
 
 ## Texnologiyalar
 
-### Hozirda ishlatilayotgan
-- **Django 4.2** - asosiy web framework
-- **SQLite** - development ma'lumotlar bazasi (PostgreSQL ixtiyoriy)
-- **django-crispy-forms + crispy-bootstrap5** - forma renderi
-- **Bootstrap 5.3** - responsive dizayn, yorug'/qorong'i rejim (CDN)
-- **Chart.js 4** - grafiklar (CDN)
-- **Font Awesome 6** - ikonkalar (CDN)
-
-### Ixtiyoriy / production uchun
-- **PostgreSQL** - production ma'lumotlar bazasi (`requirements-full.txt`)
-- **Django REST Framework** - RESTful API
-- **Celery + Redis** - asinxron vazifalar
-- **Pandas / NumPy / SciPy** - kengaytirilgan statistik tahlil
-- **Matplotlib / Seaborn** - vizualizatsiya
+Django 5.2 LTS, SQLite yoki PostgreSQL, WhiteNoise, openpyxl, crispy-forms, Bootstrap 5.3, Chart.js 4,
+Font Awesome 6, Inter shrifti. Barcha frontend kutubxonalar `static/vendor/` ichida — internet kerak emas.
 
 ## Testlar
 
 ```bash
-python manage.py test
+python manage.py test --parallel
 ```
-
-58 ta test: modellar, forma validatsiyasi, view'lar, ruxsatlar, grafik ma'lumotlari va admin sahifalari.
 
 ## O'rnatish
 
-### Talablar
+Talab: **Python 3.10+**.
 
-**Minimal (Development):**
-- Python 3.9+
-- SQLite (Python bilan birga keladi)
-- pip va virtualenv
-
-**To'liq (Production):**
-- Python 3.9+
-- PostgreSQL 13+
-- Redis 6+
-- pip va virtualenv
-
-### Requirements fayllar
-
-Loyihada 2 xil requirements fayl mavjud:
-- **requirements.txt** - Asosiy kutubxonalar (Development, SQLite) - **TAVSIYA ETILADI!**
-- **requirements-full.txt** - Barcha kutubxonalar (Production, PostgreSQL, Celery)
-
-### Bosqichma-bosqich o'rnatish
-
-1. Repositoriyani klonlash:
 ```bash
 git clone https://github.com/AnonymousSherali/medical-child.git
 cd medical-child
-```
-
-2. Virtual muhit yaratish va faollashtirish:
-```bash
 python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# yoki
-venv\Scripts\activate  # Windows
-```
-
-3. Bog'liqliklarni o'rnatish:
-
-**Development uchun (tavsiya etiladi):**
-```bash
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-**Production uchun:**
-```bash
-pip install -r requirements-full.txt
-```
-
-4. Ma'lumotlar bazasini sozlash:
-
-**Development (SQLite - default):**
-```bash
-# Hech narsa qilish kerak emas, SQLite avtomatik ishlatiladi
-```
-
-**Production (PostgreSQL - ixtiyoriy):**
-```bash
-# PostgreSQL da yangi baza yarating
-createdb neuromonitor_db
-
-# .env faylini yarating va sozlang
-cp .env.example .env
-# .env faylida DB_NAME, DB_USER, DB_PASSWORD ni to'ldiring
-```
-
-5. Migratsiyalarni bajarish:
-```bash
 python manage.py migrate
-```
-
-6. Superuser yaratish:
-```bash
 python manage.py createsuperuser
-```
-
-7. Statik fayllarni yig'ish:
-```bash
-python manage.py collectstatic
-```
-
-8. Serverni ishga tushirish:
-```bash
+python manage.py seed_demo      # ixtiyoriy: o'ylab topilgan demo bemorlar
 python manage.py runserver
 ```
 
-Brauzerda `http://localhost:8000` manziliga o'ting.
+`http://localhost:8000` manzilini oching. Windows uchun batafsil: [WINDOWS_SETUP.md](WINDOWS_SETUP.md).
+Serverga joylash: [SETUP.md](SETUP.md).
 
 ## Loyiha tuzilishi
 
 ```
 medical-child/
 ├── apps/
+│   ├── core/              # Ruxsatlar, audit, middleware, yordam
 │   ├── patients/          # Bemorlar moduli
 │   ├── monitoring/        # Monitoring tizimi
 │   ├── laboratory/        # Laboratoriya moduli
@@ -189,58 +121,10 @@ medical-child/
 └── manage.py          # Django boshqaruv skripti
 ```
 
-## Foydalanish
+## Xatolar va takliflar
 
-### Admin panel
-Admin panelga kirish: `http://localhost:8000/admin`
-- Foydalanuvchilarni boshqarish
-- Tizim sozlamalari
-- Ma'lumotlar bazasini to'g'ridan-to'g'ri tahrirlash
-
-### Asosiy funktsiyalar
-
-1. **Bemor qo'shish**: Dashboard → Bemorlar → Yangi bemor
-2. **Monitoring boshlash**: Bemor kartasida → Monitoring → Yangi sessiya
-3. **Tahlil kiritish**: Bemor kartasida → Laboratoriya → Yangi tahlil
-4. **Hisobot olish**: Analitika → Hisobotlar → Export
-
-## Xavfsizlik
-
-- Barcha parollar hashlangan holda saqlanadi
-- HTTPS protokoli qo'llab-quvvatlanadi
-- CSRF himoyasi yoqilgan
-- SQL injection himoyasi (Django ORM)
-- XSS himoyasi (Django templating)
-- Foydalanuvchilar huquqlari bo'yicha nazorat
-
-## Hissa qo'shish
-
-Loyihaga hissa qo'shmoqchi bo'lsangiz:
-
-1. Fork qiling
-2. Yangi branch yarating (`git checkout -b feature/AmazingFeature`)
-3. O'zgarishlaringizni commit qiling (`git commit -m 'Add some AmazingFeature'`)
-4. Branch ga push qiling (`git push origin feature/AmazingFeature`)
-5. Pull Request oching
-
-## Litsenziya
-
-Bu loyiha MIT litsenziyasi ostida tarqatiladi. Batafsil ma'lumot uchun `LICENSE` faylini ko'ring.
-
-## Muallif va aloqa
-
-**Loyiha muallifi**: AnonymousSherali
-
-Savollar yoki takliflar bo'lsa:
-- GitHub Issues: [Issues sahifasi](https://github.com/AnonymousSherali/medical-child/issues)
-- Email: support@neuromonitor.uz
-
-## Minnatdorchilik
-
-- Tibbiy maslahat uchun: Respublika Perinatologiya Markazi
-- Ilmiy rahbarlik: O'zbekiston Pediatriya Instituti
-- Texnik qo'llab-quvvatlash: Django va Python hamjamiyati
+[GitHub Issues](https://github.com/AnonymousSherali/medical-child/issues)
 
 ---
 
-**Eslatma**: Bu tizim faqat ilmiy tadqiqot va tibbiy xodimlarni qo'llab-quvvatlash maqsadida ishlab chiqilgan. Yakuniy diagnostik qarorlar faqat malakali shifokorlar tomonidan qabul qilinishi kerak.
+**Eslatma**: Tizim tibbiy xodimlarga yordamchi vosita. Yakuniy diagnostik qarorni faqat malakali shifokor qabul qiladi.
