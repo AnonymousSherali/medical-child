@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from apps.patients.models import Patient
 
 
@@ -41,9 +42,23 @@ class MonitoringSession(models.Model):
         verbose_name = 'Monitoring sessiyasi'
         verbose_name_plural = 'Monitoring sessiyalari'
         ordering = ['-start_date']
+        indexes = [models.Index(fields=['is_active', '-start_date'])]
+        constraints = [
+            # Forma tekshiruvi parallel so'rovlarda yetarli emas — bazaning o'zi kafolatlaydi
+            models.UniqueConstraint(
+                fields=['patient'], condition=models.Q(is_active=True),
+                name='one_active_session_per_patient',
+                violation_error_message='Bu bemor uchun allaqachon faol monitoring sessiyasi mavjud',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.patient} - {self.start_date.strftime('%Y-%m-%d')}"
+
+    def close(self):
+        self.is_active = False
+        self.end_date = timezone.now()
+        self.save(update_fields=['is_active', 'end_date'])
 
 
 class VitalSigns(models.Model):
@@ -104,6 +119,7 @@ class VitalSigns(models.Model):
         verbose_name = 'Vital signs'
         verbose_name_plural = 'Vital signs'
         ordering = ['-timestamp']
+        indexes = [models.Index(fields=['session', '-timestamp'])]
 
     def __str__(self):
         return f"{self.session.patient} - {self.timestamp.strftime('%Y-%m-%d %H:%M')}"

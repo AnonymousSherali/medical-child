@@ -5,7 +5,7 @@
 {% block page_title %}Monitoring sessiyalari{% endblock %}
 {% block page_subtitle %}Bemorlarning hayotiy ko'rsatkichlari va nevrologik holatini kuzatish{% endblock %}
 {% block page_actions %}
-<a href="{% url 'monitoring-session-create' %}" class="btn btn-primary"><i class="fa-solid fa-play me-1"></i> Sessiyani boshlash</a>
+{% if 'manage_monitoring' in can %}<a href="{% url 'monitoring-session-create' %}" class="btn btn-primary"><i class="fa-solid fa-play me-1"></i> Sessiyani boshlash</a>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -25,9 +25,9 @@
                 <tr>
                     <th>Bemor</th>
                     <th>Boshlangan</th>
-                    <th>Yakunlangan</th>
+                    <th class="d-none d-md-table-cell">Yakunlangan</th>
                     <th>Holat</th>
-                    <th>Boshlagan xodim</th>
+                    <th class="d-none d-md-table-cell">Boshlagan xodim</th>
                     <th class="text-end"></th>
                 </tr>
             </thead>
@@ -39,7 +39,7 @@
                         <div class="text-muted-sm">№ {{ session.patient.medical_record_number }}</div>
                     </td>
                     <td>{{ session.start_date|date:"d.m.Y H:i" }}</td>
-                    <td>{{ session.end_date|date:"d.m.Y H:i"|default:"—" }}</td>
+                    <td class="d-none d-md-table-cell">{{ session.end_date|date:"d.m.Y H:i"|default:"—" }}</td>
                     <td>
                         {% if session.is_active %}
                         <span class="badge badge-soft-success"><i class="fa-solid fa-circle fa-2xs me-1"></i>Faol</span>
@@ -47,9 +47,9 @@
                         <span class="badge badge-soft-secondary">Yakunlangan</span>
                         {% endif %}
                     </td>
-                    <td>{{ session.created_by|default:"—" }}</td>
+                    <td class="d-none d-md-table-cell">{{ session.created_by|default:"—" }}</td>
                     <td class="text-end">
-                        <a href="{% url 'monitoring-session-detail' session.pk %}" class="btn btn-sm btn-soft">Ochish <i class="fa-solid fa-arrow-right ms-1"></i></a>
+                        <a href="{% url 'monitoring-session-detail' session.pk %}" class="btn btn-sm btn-soft" aria-label="Ochish"><span class="d-none d-md-inline me-1">Ochish</span><i class="fa-solid fa-arrow-right"></i></a>
                     </td>
                 </tr>
                 {% endfor %}
@@ -59,7 +59,7 @@
     {% include 'includes/pagination.html' %}
     {% else %}
     <div class="card-body">
-        {% url 'monitoring-session-create' as create_url %}
+        {% if 'manage_monitoring' in can %}{% url 'monitoring-session-create' as create_url %}{% endif %}
         {% include 'includes/empty_state.html' with icon='fa-heart-pulse' title="Sessiyalar topilmadi" text="Bemor uchun monitoring sessiyasini boshlang va ko'rsatkichlarni qayd qiling." action_url=create_url action_label="Sessiyani boshlash" %}
     </div>
     {% endif %}

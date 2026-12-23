@@ -1,16 +1,21 @@
-import csv
-
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.files.base import ContentFile
 from django.db.models import Avg, Count, Q
-from django.http import HttpResponse
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.views import View
-from django.views.generic import DetailView, ListView, TemplateView
+from django.views.generic import CreateView, DetailView, ListView, TemplateView
 
+from apps.core import audit
+from apps.core.permissions import EXPORT_DATA, CapabilityRequiredMixin
 from apps.laboratory.models import LabTest, NeuroProteinResult
 from apps.monitoring.models import MonitoringSession
 from apps.patients.models import Patient
 
+from .exports import PATIENT_HEADER, RESULT_HEADER, build_report, csv_response, patient_row, result_row
+from .forms import ReportForm
 from .models import Report, Statistics
 
 
@@ -22,21 +27,19 @@ class AnalyticsDashboardView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        patients = Patient.objects.all()
-        context['total_patients'] = patients.count()
-        context['active_patients'] = patients.filter(is_active=True).count()
-        context['preterm_patients'] = patients.filter(gestational_age__lt=37).count()
-        context['avg_gestational_age'] = patients.aggregate(v=Avg('gestational_age'))['v']
-        context['avg_birth_weight'] = patients.aggregate(v=Avg('birth_weight'))['v']
+        context.update(Patient.objects.aggregate(
+            total_patients=Count('id'),
+            active_patients=Count('id', filter=Q(is_active=True)),
+            preterm_patients=Count('id', filter=Q(gestational_age__lt=37)),
+            avg_gestational_age=Avg('gestational_age'),
+            avg_birth_weight=Avg('birth_weight'),
+        ))
+        context.update(LabTest.objects.aggregate(
+            total_tests=Count('id'), completed_tests=Count('id', filter=Q(is_completed=True)),
+        ))
+        context['pending_tests'] = context['total_tests'] - context['completed_tests']
 
-        context['total_tests'] = LabTest.objects.count()
-        context['completed_tests'] = LabTest.objects.filter(is_completed=True).count()
-        context['pending_tests'] = LabTest.objects.filter(is_completed=False).count()
-
-        results = NeuroProteinResult.objects.all()
-        context['total_results'] = results.count()
-        context['abnormal_results'] = results.filter(is_abnormal=True).count()
-
+        results = NeuroProteinResult.objects.order_by()
         # Oqsil turi bo'yicha taqsimot
         protein_labels = dict(NeuroProteinResult.PROTEIN_TYPE_CHOICES)
         # Bitta GROUP BY so'rovi (avval har bir tur uchun 2 ta qo'shimcha so'rov bajarilardi)
@@ -60,6 +63,8 @@ class AnalyticsDashboardView(LoginRequiredMixin, TemplateView):
             for row in rows
         ]
         context['protein_stats'] = protein_stats
+        context['total_results'] = sum(s['total'] for s in protein_stats)
+        context['abnormal_results'] = sum(s['abnormal'] for s in protein_stats)
         context['protein_chart'] = {
             'labels': [s['label'] for s in protein_stats],
             'normal': [s['normal'] for s in protein_stats],
@@ -70,8 +75,9 @@ class AnalyticsDashboardView(LoginRequiredMixin, TemplateView):
             'values': [context['completed_tests'], context['pending_tests']],
         }
 
-        context['active_sessions'] = MonitoringSession.objects.filter(is_active=True).count()
-        context['total_sessions'] = MonitoringSession.objects.count()
+        context.update(MonitoringSession.objects.aggregate(
+            total_sessions=Count('id'), active_sessions=Count('id', filter=Q(is_active=True)),
+        ))
 
         context['recent_reports'] = Report.objects.select_related('patient', 'created_by')[:5]
         context['recent_tests'] = LabTest.objects.select_related('patient')[:5]
@@ -109,67 +115,71 @@ class StatisticsView(LoginRequiredMixin, ListView):
     context_object_name = 'statistics'
     paginate_by = 30
 
+    def get_context_data(self, **kwargs):
+        now = Statistics.current()
+        return super().get_context_data(current_cards=[
+            ('Jami bemorlar', now.total_patients, 'fa-baby'),
+            ('Faol bemorlar', now.active_patients, 'fa-bed-pulse'),
+            ('Jami tahlillar', now.total_tests, 'fa-flask-vial'),
+            ('Chetlashgan natijalar', now.abnormal_results, 'fa-triangle-exclamation'),
+        ], **kwargs)
 
-class PatientExportView(LoginRequiredMixin, View):
+
+class ReportCreateView(CapabilityRequiredMixin, CreateView):
+    """Hisobot yaratish: Excel fayl darhol tayyorlanadi."""
+
+    capability = EXPORT_DATA
+    model = Report
+    form_class = ReportForm
+    template_name = 'analytics/report_form.html'
+
+    def form_valid(self, form):
+        report = form.save(commit=False)
+        report.created_by = self.request.user
+        report.file_type = 'xlsx'
+        report.is_generated = True
+        report.file.save('hisobot.xlsx', ContentFile(build_report(report)), save=False)
+        report.save()
+        messages.success(self.request, 'Hisobot tayyor — faylni yuklab olishingiz mumkin')
+        return redirect('report-detail', pk=report.pk)
+
+
+class ProtectedMediaView(CapabilityRequiredMixin, View):
+    """Hisobot fayli faqat ruxsati bor xodimga beriladi va yuklab olish qayd qilinadi."""
+
+    capability = EXPORT_DATA
+
+    def get(self, request, path):
+        report = get_object_or_404(Report, file=path)
+        try:
+            handle = report.file.open('rb')
+        except FileNotFoundError as error:
+            raise Http404 from error
+        audit.log('export', report, label=f'Hisobot fayli: {report.title}')
+        extension = path.rsplit('.', 1)[-1]
+        return FileResponse(handle, as_attachment=True, filename=f'hisobot-{report.pk}.{extension}')
+
+
+class PatientExportView(CapabilityRequiredMixin, View):
     """Bemorlar ro'yxatini CSV formatda yuklab olish (Excel'da ochiladi)."""
 
+    capability = EXPORT_DATA
+
     def get(self, request):
-        filename = f"bemorlar-{timezone.localdate():%Y-%m-%d}.csv"
-        response = HttpResponse(content_type='text/csv; charset=utf-8')
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        # Excel UTF-8 ni to'g'ri o'qishi uchun BOM
-        response.write('﻿')
-
-        writer = csv.writer(response)
-        writer.writerow([
-            'Karta raqami', 'Ism', 'Familiya', 'Jinsi', "Tug'ilgan sana",
-            'Gestatsion yoshi (hafta)', "Og'irligi (kg)", "Bo'yi (sm)",
-            'Apgar 1 daq', 'Apgar 5 daq', 'Ona FIO', 'Holat',
-        ])
-        for patient in Patient.objects.all().iterator():
-            writer.writerow([
-                patient.medical_record_number,
-                patient.first_name,
-                patient.last_name,
-                patient.get_gender_display(),
-                timezone.localtime(patient.birth_date).strftime('%Y-%m-%d %H:%M'),
-                patient.gestational_age,
-                patient.birth_weight,
-                patient.birth_length,
-                patient.apgar_score_1min,
-                patient.apgar_score_5min,
-                patient.mother_name,
-                'Faol' if patient.is_active else 'Chiqarilgan',
-            ])
-        return response
+        audit.log('export', label="Bemorlar ro'yxati (CSV)")
+        rows = (patient_row(p) for p in Patient.objects.iterator())
+        return csv_response(f'bemorlar-{timezone.localdate():%Y-%m-%d}.csv', PATIENT_HEADER, rows)
 
 
-class NeuroProteinExportView(LoginRequiredMixin, View):
+class NeuroProteinExportView(CapabilityRequiredMixin, View):
     """Neyro-oqsil natijalarini CSV formatda yuklab olish."""
 
-    def get(self, request):
-        filename = f"neyro-oqsillar-{timezone.localdate():%Y-%m-%d}.csv"
-        response = HttpResponse(content_type='text/csv; charset=utf-8')
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        response.write('﻿')
+    capability = EXPORT_DATA
 
-        writer = csv.writer(response)
-        writer.writerow([
-            'Bemor', 'Karta raqami', 'Oqsil turi', 'Qiymat', "O'lchov birligi",
-            "Me'yor min", "Me'yor max", 'Holat', 'Tahlil sanasi',
-        ])
-        queryset = NeuroProteinResult.objects.select_related('lab_test__patient')
-        for result in queryset.iterator():
-            patient = result.lab_test.patient
-            writer.writerow([
-                patient.full_name,
-                patient.medical_record_number,
-                result.get_protein_type_display(),
-                result.value,
-                result.unit,
-                result.reference_range_min if result.reference_range_min is not None else '',
-                result.reference_range_max if result.reference_range_max is not None else '',
-                "Me'yordan chetlashgan" if result.is_abnormal else "Me'yorda",
-                timezone.localtime(result.lab_test.test_date).strftime('%Y-%m-%d %H:%M'),
-            ])
-        return response
+    def get(self, request):
+        audit.log('export', label='Neyro-oqsil natijalari (CSV)')
+        results = NeuroProteinResult.objects.select_related('lab_test__patient').iterator()
+        return csv_response(
+            f'neyro-oqsillar-{timezone.localdate():%Y-%m-%d}.csv', RESULT_HEADER,
+            (result_row(r) for r in results),
+        )

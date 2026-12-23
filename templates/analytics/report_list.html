@@ -9,9 +9,13 @@
 {% block page_subtitle %}Saqlangan hisobotlar va tezkor eksport{% endblock %}
 {% block page_actions %}
 <a href="{% url 'statistics' %}" class="btn btn-soft"><i class="fa-solid fa-calendar-days me-1"></i> Kunlik statistika</a>
+{% if 'export_data' in can %}
+<a href="{% url 'report-create' %}" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i> Yangi hisobot</a>
+{% endif %}
 {% endblock %}
 
 {% block content %}
+{% if 'export_data' in can %}
 <div class="row g-3 mb-4">
     <div class="col-md-6">
         <a href="{% url 'export-patients' %}" class="card nm-action">
@@ -28,6 +32,7 @@
         </a>
     </div>
 </div>
+{% endif %}
 
 <div class="card">
     <div class="card-header"><h2 class="card-title-sm"><i class="fa-solid fa-folder-open"></i> Saqlangan hisobotlar</h2></div>
@@ -52,7 +57,7 @@
     {% include 'includes/pagination.html' %}
     {% else %}
     <div class="card-body">
-        {% include 'includes/empty_state.html' with icon='fa-folder-open' title="Saqlangan hisobotlar yo'q" text="Hisobotlar admin panel orqali yaratiladi. Tezkor ma'lumot uchun yuqoridagi eksportdan foydalaning." %}
+        {% include 'includes/empty_state.html' with icon='fa-folder-open' title="Saqlangan hisobotlar yo'q" text="Bemor xulosasi, neyro-oqsillar trendi yoki davr statistikasi bo'yicha Excel hisobot yarating." %}
     </div>
     {% endif %}
 </div>

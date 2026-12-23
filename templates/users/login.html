@@ -23,7 +23,7 @@
             </div>
             <div class="nm-auth-feature">
                 <i class="fa-solid fa-heart-pulse"></i>
-                <div><strong class="text-white">Real vaqt monitoringi</strong><br>
+                <div><strong class="text-white">Monitoring</strong><br>
                     <span class="text-white-50 small">Hayotiy ko'rsatkichlar grafiklari va tarixi</span></div>
             </div>
             <div class="nm-auth-feature">
@@ -52,7 +52,7 @@
             {% if form.non_field_errors %}
             <div class="alert alert-danger d-flex gap-2 align-items-start" role="alert">
                 <i class="fa-solid fa-circle-exclamation mt-1"></i>
-                <div>Login yoki parol noto'g'ri. Iltimos, qaytadan urinib ko'ring.</div>
+                <div>{% if request.login_locked %}Juda ko'p muvaffaqiyatsiz urinish. {{ lockout_minutes }} daqiqadan so'ng qayta urinib ko'ring yoki administratorga murojaat qiling.{% else %}Login yoki parol noto'g'ri. Iltimos, qaytadan urinib ko'ring.{% endif %}</div>
             </div>
             {% endif %}
 
@@ -94,7 +94,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
     document.getElementById('togglePassword').addEventListener('click', function () {
         var input = document.getElementById('{{ form.password.id_for_label }}');
         var show = input.type === 'password';

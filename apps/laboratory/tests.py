@@ -95,6 +95,9 @@ class LabTestViewTests(TestCase):
         self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_mark_test_completed(self):
+        NeuroProteinResult.objects.create(
+            lab_test=self.lab_test, protein_type='nse', value=Decimal('12'), unit='ng/ml'
+        )
         url = reverse('labtest-complete', kwargs={'pk': self.lab_test.pk})
         response = self.client.post(url)
         self.assertEqual(response.status_code, 302)
@@ -118,7 +121,7 @@ class LabTestViewTests(TestCase):
         response = self.client.get(reverse('export-patients'))
         self.assertEqual(response.status_code, 200)
         self.assertIn('text/csv', response['Content-Type'])
-        self.assertIn(self.patient.medical_record_number, response.content.decode('utf-8'))
+        self.assertIn(self.patient.medical_record_number, response.getvalue().decode('utf-8'))
 
     def test_neuroprotein_csv_export(self):
         NeuroProteinResult.objects.create(
@@ -126,4 +129,4 @@ class LabTestViewTests(TestCase):
         )
         response = self.client.get(reverse('export-neuroprotein'))
         self.assertEqual(response.status_code, 200)
-        self.assertIn(self.patient.full_name, response.content.decode('utf-8'))
+        self.assertIn(self.patient.full_name, response.getvalue().decode('utf-8'))

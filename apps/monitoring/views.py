@@ -1,11 +1,16 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, DetailView, ListView
+
+from apps.core.permissions import (
+    ASSESS_NEURO, MANAGE_MONITORING, CapabilityRequiredMixin, capabilities_for,
+)
 
 from .forms import MonitoringSessionForm, NeurologicalAssessmentForm, VitalSignsForm
 from .models import MonitoringSession, NeurologicalAssessment, VitalSigns
@@ -65,9 +70,10 @@ class MonitoringSessionDetailView(LoginRequiredMixin, DetailView):
         return context
 
 
-class MonitoringSessionCreateView(LoginRequiredMixin, SuccessMessageMixin, CreateView):
+class MonitoringSessionCreateView(CapabilityRequiredMixin, SuccessMessageMixin, CreateView):
     """Yangi monitoring sessiyasini boshlash"""
 
+    capability = MANAGE_MONITORING
     model = MonitoringSession
     form_class = MonitoringSessionForm
     template_name = 'monitoring/session_form.html'
@@ -82,32 +88,45 @@ class MonitoringSessionCreateView(LoginRequiredMixin, SuccessMessageMixin, Creat
 
     def form_valid(self, form):
         form.instance.created_by = self.request.user
-        return super().form_valid(form)
+        try:
+            with transaction.atomic():
+                return super().form_valid(form)
+        except IntegrityError:
+            # Ikki xodim bir vaqtda bosgan: forma tekshiruvidan o'tgan, baza rad etgan
+            form.add_error('patient', 'Bu bemor uchun allaqachon faol monitoring sessiyasi mavjud')
+            return self.form_invalid(form)
 
     def get_success_url(self):
         return reverse('monitoring-session-detail', kwargs={'pk': self.object.pk})
 
 
-class MonitoringSessionCloseView(LoginRequiredMixin, View):
+class MonitoringSessionCloseView(CapabilityRequiredMixin, View):
     """Monitoring sessiyasini yakunlash"""
+
+    capability = MANAGE_MONITORING
 
     def post(self, request, pk):
         session = get_object_or_404(MonitoringSession, pk=pk)
         if session.is_active:
-            session.is_active = False
-            session.end_date = timezone.now()
-            session.save(update_fields=['is_active', 'end_date'])
+            session.close()
             messages.success(request, 'Monitoring sessiyasi yakunlandi')
         else:
             messages.info(request, 'Bu sessiya allaqachon yakunlangan')
         return redirect('monitoring-session-detail', pk=pk)
 
 
-class SessionChildCreateMixin(LoginRequiredMixin, SuccessMessageMixin):
+class SessionChildCreateMixin(CapabilityRequiredMixin, SuccessMessageMixin):
     """Sessiyaga bog'liq yozuvlar uchun umumiy mantiq."""
 
     def dispatch(self, request, *args, **kwargs):
-        self.session = get_object_or_404(MonitoringSession, pk=kwargs['session_pk'])
+        self.session = get_object_or_404(
+            MonitoringSession.objects.select_related('patient'), pk=kwargs['session_pk']
+        )
+        allowed = self.capability in capabilities_for(request.user)
+        if allowed and not self.session.is_active:
+            # Interfeysda tugma yashirin edi, lekin POST orqali yozish mumkin edi
+            messages.error(request, "Sessiya yakunlangan — unga yangi yozuv qo'shib bo'lmaydi")
+            return redirect('monitoring-session-detail', pk=self.session.pk)
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
@@ -126,6 +145,7 @@ class SessionChildCreateMixin(LoginRequiredMixin, SuccessMessageMixin):
 class VitalSignsCreateView(SessionChildCreateMixin, CreateView):
     """Hayotiy ko'rsatkichlarni qayd qilish"""
 
+    capability = MANAGE_MONITORING
     model = VitalSigns
     form_class = VitalSignsForm
     template_name = 'monitoring/vital_signs_form.html'
@@ -139,6 +159,7 @@ class VitalSignsCreateView(SessionChildCreateMixin, CreateView):
 class NeurologicalAssessmentCreateView(SessionChildCreateMixin, CreateView):
     """Nevrologik baholash qo'shish"""
 
+    capability = ASSESS_NEURO
     model = NeurologicalAssessment
     form_class = NeurologicalAssessmentForm
     template_name = 'monitoring/neurological_assessment_form.html'

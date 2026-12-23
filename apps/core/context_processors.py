@@ -1,6 +1,9 @@
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.functional import SimpleLazyObject
+
+from .permissions import capabilities_for
 
 # URL nomi -> yon menyudagi bo'lim. Ro'yxatda yo'q nomlar view moduli bo'yicha aniqlanadi.
 _SECTION_BY_URL_NAME = {
@@ -9,8 +12,10 @@ _SECTION_BY_URL_NAME = {
     'neuroprotein-create': 'laboratory',
     'report-list': 'reports',
     'report-detail': 'reports',
+    'report-create': 'reports',
     'statistics': 'reports',
     'help': 'help',
+    'audit-log': 'audit',
     'profile': 'profile',
     'password-change': 'profile',
     'register': 'staff',
@@ -28,17 +33,21 @@ def navigation(request):
             parts = (getattr(match.func, '__module__', '') or '').split('.')
             section = parts[1] if len(parts) > 2 and parts[0] == 'apps' else ''
 
-    context = {'nav_section': section}
-
     user = getattr(request, 'user', None)
+    # Shablonlarda: {% if 'manage_patients' in can %}
+    context = {'nav_section': section, 'can': capabilities_for(user)}
+
     if user is not None and user.is_authenticated:
         # Import shu yerda: context processor ilova yuklanishidan oldin import qilinadi
         from apps.laboratory.models import NeuroProteinResult
         from apps.monitoring.models import MonitoringSession
 
         week_ago = timezone.now() - timedelta(days=7)
-        context['nav_recent_abnormal'] = NeuroProteinResult.objects.filter(
+        # Lazy: menyu chizilmaydigan sahifalarda (admin, xato) so'rov bajarilmaydi
+        context['nav_recent_abnormal'] = SimpleLazyObject(lambda: NeuroProteinResult.objects.filter(
             is_abnormal=True, created_at__gte=week_ago
-        ).count()
-        context['nav_active_sessions'] = MonitoringSession.objects.filter(is_active=True).count()
+        ).count())
+        context['nav_active_sessions'] = SimpleLazyObject(
+            lambda: MonitoringSession.objects.filter(is_active=True).count()
+        )
     return context

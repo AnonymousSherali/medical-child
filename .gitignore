@@ -38,3 +38,5 @@ Thumbs.db
 .coverage
 htmlcov/
 .pytest_cache/
+db.sqlite3-wal
+db.sqlite3-shm

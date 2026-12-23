@@ -1,0 +1,24 @@
+{% extends 'layouts/form_page.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}Yangi hisobot{% endblock %}
+{% block breadcrumbs %}
+<li class="breadcrumb-item"><a href="{% url 'report-list' %}">Hisobotlar</a></li>
+<li class="breadcrumb-item active">Yangi hisobot</li>
+{% endblock %}
+{% block page_title %}Yangi hisobot{% endblock %}
+{% block page_subtitle %}Excel (.xlsx) fayl darhol tayyorlanadi va ro'yxatda saqlanadi{% endblock %}
+
+{% block form_fields %}
+<div class="row">
+    <div class="col-md-7">{{ form.title|as_crispy_field }}</div>
+    <div class="col-md-5">{{ form.report_type|as_crispy_field }}</div>
+    <div class="col-12">{{ form.patient|as_crispy_field }}</div>
+    <div class="col-md-6">{{ form.date_from|as_crispy_field }}</div>
+    <div class="col-md-6">{{ form.date_to|as_crispy_field }}</div>
+    <div class="col-12">{{ form.description|as_crispy_field }}</div>
+</div>
+{% endblock %}
+
+{% block cancel_url %}{% url 'report-list' %}{% endblock %}
+{% block submit_label %}Hisobot yaratish{% endblock %}

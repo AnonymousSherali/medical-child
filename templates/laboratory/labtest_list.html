@@ -6,7 +6,7 @@
 {% block page_subtitle %}Buyurtmalar, natijalar va ularning holati{% endblock %}
 {% block page_actions %}
 <a href="{% url 'neuroprotein-list' %}" class="btn btn-soft"><i class="fa-solid fa-atom me-1"></i> Neyro-oqsil natijalari</a>
-<a href="{% url 'labtest-create' %}" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i> Yangi tahlil</a>
+{% if 'order_tests' in can %}<a href="{% url 'labtest-create' %}" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i> Yangi tahlil</a>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -20,7 +20,7 @@
                 </div>
             </div>
             <div class="col-md-3">
-                <select name="test_type" class="form-select" aria-label="Tahlil turi" onchange="this.form.submit()">
+                <select name="test_type" class="form-select" aria-label="Tahlil turi" data-autosubmit>
                     <option value="">Barcha turlar</option>
                     {% for value, label in test_types %}
                     <option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>
@@ -28,7 +28,7 @@
                 </select>
             </div>
             <div class="col-md-2">
-                <select name="status" class="form-select" aria-label="Holat" onchange="this.form.submit()">
+                <select name="status" class="form-select" aria-label="Holat" data-autosubmit>
                     <option value="">Barcha holat</option>
                     <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>Jarayonda</option>
                     <option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>Tugallangan</option>
@@ -50,8 +50,8 @@
                 <tr>
                     <th>Bemor</th>
                     <th>Tahlil turi</th>
-                    <th>Tahlil sanasi</th>
-                    <th>Namuna olingan</th>
+                    <th class="d-none d-md-table-cell">Tahlil sanasi</th>
+                    <th class="d-none d-md-table-cell">Namuna olingan</th>
                     <th>Holat</th>
                     <th class="text-end"></th>
                 </tr>
@@ -63,9 +63,9 @@
                         <a class="table-link" href="{% url 'patient-detail' test.patient.pk %}">{{ test.patient.full_name }}</a>
                         <div class="text-muted-sm">№ {{ test.patient.medical_record_number }}</div>
                     </td>
-                    <td><span class="badge badge-soft-primary">{{ test.get_test_type_display }}</span></td>
-                    <td class="text-nowrap">{{ test.test_date|date:"d.m.Y H:i" }}</td>
-                    <td class="text-nowrap">{{ test.sample_collected_date|date:"d.m.Y H:i" }}</td>
+                    <td><span class="badge badge-soft-primary">{{ test.get_test_type_display }}</span><div class="text-muted-sm d-md-none">{{ test.test_date|date:"d.m.Y H:i" }}</div></td>
+                    <td class="text-nowrap d-none d-md-table-cell">{{ test.test_date|date:"d.m.Y H:i" }}</td>
+                    <td class="text-nowrap d-none d-md-table-cell">{{ test.sample_collected_date|date:"d.m.Y H:i" }}</td>
                     <td>
                         {% if test.is_completed %}
                         <span class="badge badge-soft-success"><i class="fa-solid fa-check me-1"></i>Tugallangan</span>
@@ -74,7 +74,7 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
-                        <a href="{% url 'labtest-detail' test.pk %}" class="btn btn-sm btn-soft">Ochish <i class="fa-solid fa-arrow-right ms-1"></i></a>
+                        <a href="{% url 'labtest-detail' test.pk %}" class="btn btn-sm btn-soft" aria-label="Ochish"><span class="d-none d-md-inline me-1">Ochish</span><i class="fa-solid fa-arrow-right"></i></a>
                     </td>
                 </tr>
                 {% endfor %}
@@ -87,7 +87,7 @@
         {% if query or selected_type or selected_status %}
         {% include 'includes/empty_state.html' with icon='fa-magnifying-glass' title="Hech narsa topilmadi" text="Filtr shartlarini o'zgartirib ko'ring." %}
         {% else %}
-        {% url 'labtest-create' as create_url %}
+        {% if 'order_tests' in can %}{% url 'labtest-create' as create_url %}{% endif %}
         {% include 'includes/empty_state.html' with icon='fa-flask-vial' title="Hozircha tahlillar yo'q" text="Bemor uchun birinchi tahlil buyurtmasini yarating." action_url=create_url action_label="Tahlil buyurtma qilish" %}
         {% endif %}
     </div>

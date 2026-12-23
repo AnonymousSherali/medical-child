@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block title %}Audit jurnali{% endblock %}
+{% block breadcrumbs %}<li class="breadcrumb-item active">Audit jurnali</li>{% endblock %}
+{% block page_title %}Audit jurnali{% endblock %}
+{% block page_subtitle %}Kim, qachon, nimani o'zgartirgani. Yozuvlarni tahrirlab yoki o'chirib bo'lmaydi.{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-body nm-filter-bar border-bottom">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md"><input type="search" name="q" value="{{ query }}" class="form-control" placeholder="Login yoki bemor/obyekt nomi" aria-label="Qidiruv"></div>
+            <div class="col-md-3">
+                <select name="action" class="form-select" aria-label="Amal turi" data-autosubmit>
+                    <option value="">Barcha amallar</option>
+                    {% for value, label in actions %}<option value="{{ value }}" {% if selected_action == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-auto"><button type="submit" class="btn btn-primary"><i class="fa-solid fa-search me-1"></i> Qidirish</button></div>
+        </form>
+    </div>
+    {% if entries %}
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead><tr><th>Vaqt</th><th>Xodim</th><th>Amal</th><th>Obyekt</th><th>O'zgarishlar</th><th>IP</th></tr></thead>
+            <tbody>
+                {% for entry in entries %}
+                <tr>
+                    <td class="text-nowrap">{{ entry.created_at|date:"d.m.Y H:i:s" }}</td>
+                    <td class="fw-semibold">{{ entry.username|default:"—" }}</td>
+                    <td><span class="badge {% if entry.action == 'delete' or entry.action == 'login_failed' or entry.action == 'login_blocked' %}badge-soft-danger{% elif entry.action == 'update' or entry.action == 'export' %}badge-soft-warning{% elif entry.action == 'create' %}badge-soft-success{% else %}badge-soft-secondary{% endif %}">{{ entry.get_action_display }}</span></td>
+                    <td>{{ entry.object_repr|default:"—" }}<div class="text-muted-sm">{{ entry.object_type }}</div></td>
+                    <td class="small nm-wrap">
+                        {% for field, values in entry.changes.items %}
+                        <div><span class="text-body-secondary">{{ field }}:</span> <s>{{ values.0|default:"bo'sh"|truncatechars:80 }}</s> → <strong>{{ values.1|default:"bo'sh"|truncatechars:80 }}</strong></div>
+                        {% empty %}—{% endfor %}
+                    </td>
+                    <td class="text-muted-sm">{{ entry.ip_address|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include 'includes/pagination.html' %}
+    {% else %}
+    <div class="card-body">{% include 'includes/empty_state.html' with icon='fa-clipboard-list' title="Yozuvlar topilmadi" %}</div>
+    {% endif %}
+</div>
+{% endblock %}

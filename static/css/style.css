@@ -16,24 +16,37 @@
     --nm-primary: #2563eb;
     --nm-primary-rgb: 37, 99, 235;
     --nm-primary-hover: #1d4ed8;
+    /* Oq matnli tugma foni — ikkala rejimda bir xil (kontrast 5.2:1) */
+    --nm-primary-solid: #2563eb;
+    --nm-primary-solid-hover: #1d4ed8;
 }
 
 [data-bs-theme="light"] {
+    --nm-primary-soft-text: #1d4ed8;
+    --nm-danger-text: #b91c1c;
     --bs-body-bg: #f5f7fb;
     --bs-body-color: #1f2937;
-    --bs-secondary-color: #6b7280;
+    --bs-secondary-color: #4b5563;
     --bs-border-color: #e5e7eb;
     --nm-surface: #ffffff;
     --nm-surface-hover: #f8fafc;
     --nm-sidebar-bg: #0f172a;
     --nm-sidebar-text: #cbd5e1;
-    --nm-sidebar-muted: #64748b;
-    --nm-sidebar-active-bg: rgba(var(--nm-primary-rgb), 0.18);
+    --nm-sidebar-muted: #94a3b8;
+    --nm-sidebar-active-bg: rgba(37, 99, 235, 0.28);
     --nm-sidebar-active-text: #ffffff;
     --nm-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
 [data-bs-theme="dark"] {
+    --nm-primary-soft-text: #93c5fd;
+    --nm-danger-text: #fca5a5;
+    /* Qorong'i fonda #2563eb matn o'qilmaydi (3.4:1) — och ko'k 7:1 */
+    --nm-primary: #60a5fa;
+    --nm-primary-rgb: 96, 165, 250;
+    --nm-primary-hover: #93c5fd;
+    --bs-link-color-rgb: 96, 165, 250;
+    --bs-link-hover-color-rgb: 147, 197, 253;
     --bs-body-bg: #0b1120;
     --bs-body-color: #e2e8f0;
     --bs-secondary-color: #94a3b8;
@@ -42,8 +55,8 @@
     --nm-surface-hover: #172033;
     --nm-sidebar-bg: #070b16;
     --nm-sidebar-text: #cbd5e1;
-    --nm-sidebar-muted: #64748b;
-    --nm-sidebar-active-bg: rgba(var(--nm-primary-rgb), 0.25);
+    --nm-sidebar-muted: #94a3b8;
+    --nm-sidebar-active-bg: rgba(37, 99, 235, 0.35);
     --nm-sidebar-active-text: #ffffff;
     --nm-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
@@ -65,22 +78,26 @@ a:hover { color: var(--nm-primary-hover); }
 /* ---------- Brend tugmalari ---------- */
 .btn { font-weight: 500; border-radius: var(--nm-radius-sm); }
 .btn-primary {
-    --bs-btn-bg: var(--nm-primary);
-    --bs-btn-border-color: var(--nm-primary);
-    --bs-btn-hover-bg: var(--nm-primary-hover);
-    --bs-btn-hover-border-color: var(--nm-primary-hover);
-    --bs-btn-active-bg: var(--nm-primary-hover);
-    --bs-btn-active-border-color: var(--nm-primary-hover);
-    --bs-btn-disabled-bg: var(--nm-primary);
-    --bs-btn-disabled-border-color: var(--nm-primary);
+    --bs-btn-bg: var(--nm-primary-solid);
+    --bs-btn-border-color: var(--nm-primary-solid);
+    --bs-btn-hover-bg: var(--nm-primary-solid-hover);
+    --bs-btn-hover-border-color: var(--nm-primary-solid-hover);
+    --bs-btn-active-bg: var(--nm-primary-solid-hover);
+    --bs-btn-active-border-color: var(--nm-primary-solid-hover);
+    --bs-btn-disabled-bg: var(--nm-primary-solid);
+    --bs-btn-disabled-border-color: var(--nm-primary-solid);
 }
 .btn-outline-primary {
     --bs-btn-color: var(--nm-primary);
     --bs-btn-border-color: var(--nm-primary);
-    --bs-btn-hover-bg: var(--nm-primary);
-    --bs-btn-hover-border-color: var(--nm-primary);
-    --bs-btn-active-bg: var(--nm-primary);
+    --bs-btn-hover-bg: var(--nm-primary-solid);
+    --bs-btn-hover-border-color: var(--nm-primary-solid);
+    --bs-btn-active-bg: var(--nm-primary-solid);
+    --bs-btn-active-border-color: var(--nm-primary-solid);
 }
+.btn-outline-danger { --bs-btn-color: var(--nm-danger-text); --bs-btn-border-color: var(--nm-danger-text); }
+.text-danger { color: var(--nm-danger-text) !important; }
+.page-item.disabled .page-link { color: var(--bs-secondary-color); background: transparent; }
 .btn-soft {
     background: var(--nm-surface);
     border: 1px solid var(--bs-border-color);
@@ -229,7 +246,7 @@ a:hover { color: var(--nm-primary-hover); }
     font-weight: 600;
     font-size: 0.85rem;
     background: rgba(var(--nm-primary-rgb), 0.12);
-    color: var(--nm-primary);
+    color: var(--nm-primary-soft-text);
     flex-shrink: 0;
 }
 .nm-avatar-lg { width: 64px; height: 64px; font-size: 1.35rem; }
@@ -336,7 +353,7 @@ a.nm-stat:hover { transform: translateY(-2px); color: inherit; }
 .badge-soft-warning { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); }
 .badge-soft-info { background: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); }
 .badge-soft-secondary { background: var(--bs-secondary-bg-subtle); color: var(--bs-secondary-text-emphasis); }
-.badge-soft-primary { background: rgba(var(--nm-primary-rgb), 0.12); color: var(--nm-primary); }
+.badge-soft-primary { background: rgba(var(--nm-primary-rgb), 0.12); color: var(--nm-primary-soft-text); }
 
 /* ---------- Ma'lumotlar ro'yxati ---------- */
 .nm-info-list { display: grid; grid-template-columns: minmax(130px, 40%) 1fr; gap: 0.65rem 1rem; margin: 0; }
@@ -429,7 +446,7 @@ a.nm-list-item:hover { background: var(--nm-surface-hover); color: inherit; }
     place-items: center;
     font-size: 0.72rem;
     background: rgba(var(--nm-primary-rgb), 0.12);
-    color: var(--nm-primary);
+    color: var(--nm-primary-soft-text);
 }
 .nm-form-actions {
     display: flex;
@@ -465,6 +482,9 @@ a.nm-list-item:hover { background: var(--nm-surface-hover); color: inherit; }
 
 /* ---------- Yordam belgisi ---------- */
 .nm-help {
+    background: none;
+    border: 0;
+    padding: 0 0.15rem;
     color: var(--bs-secondary-color);
     cursor: help;
     font-size: 0.85em;
@@ -503,7 +523,7 @@ a.nm-list-item:hover { background: var(--nm-surface-hover); color: inherit; }
 /* ---------- Sahifalash ---------- */
 .pagination { --bs-pagination-border-radius: var(--nm-radius-sm); }
 .page-link { color: var(--nm-primary); }
-.active > .page-link, .page-link.active { background-color: var(--nm-primary); border-color: var(--nm-primary); }
+.active > .page-link, .page-link.active { background-color: var(--nm-primary-solid); border-color: var(--nm-primary-solid); }
 
 /* ---------- Toast xabarlar ---------- */
 .nm-toast-container { z-index: 1090; }
@@ -533,6 +553,12 @@ a.nm-list-item:hover { background: var(--nm-surface-hover); color: inherit; }
 /* ---------- Xato sahifalari ---------- */
 .nm-error { min-height: 100vh; display: grid; place-items: center; text-align: center; padding: 2rem; }
 .nm-error-code { font-size: 5rem; font-weight: 800; line-height: 1; color: var(--nm-primary); }
+
+/* ---------- Klaviatura fokusi ---------- */
+:where(a, button, .nm-action, .nm-list-item, .nm-stat, [tabindex="0"]):focus-visible {
+    outline: 3px solid rgba(var(--nm-primary-rgb), 0.55);
+    outline-offset: 2px;
+}
 
 /* ---------- Harakatni kamaytirish ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -566,4 +592,12 @@ a.nm-list-item:hover { background: var(--nm-surface-hover); color: inherit; }
     .table .nm-avatar { display: none; }
     .table > tbody td, .table > thead th { padding-left: 0.6rem; padding-right: 0.6rem; }
     .table .btn-sm { padding: 0.25rem 0.45rem; }
+}
+.nm-wrap { min-width: 220px; overflow-wrap: anywhere; }
+
+@media (max-width: 575.98px) {
+    .table > :not(caption) > * > * { padding-left: 0.4rem; padding-right: 0.4rem; }
+    .table > :not(caption) > * > :first-child { padding-left: 0.9rem; }
+    .table { font-size: 0.875rem; }
+    .table .badge { white-space: normal; text-align: left; }
 }

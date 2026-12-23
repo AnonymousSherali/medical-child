@@ -15,11 +15,11 @@
     {% endif %}
 </span>
 {% endblock %}
-{% block page_subtitle %}<a href="{% url 'patient-detail' test.patient.pk %}" class="text-decoration-none">{{ test.patient.full_name }}</a> · № {{ test.patient.medical_record_number }} · {{ test.test_date|date:"d.m.Y H:i" }}{% endblock %}
+{% block page_subtitle %}<a href="{% url 'patient-detail' test.patient.pk %}">{{ test.patient.full_name }}</a> · № {{ test.patient.medical_record_number }} · {{ test.test_date|date:"d.m.Y H:i" }}{% endblock %}
 
 {% block page_actions %}
-<button type="button" class="btn btn-soft" onclick="window.print()"><i class="fa-solid fa-print me-1"></i> Chop etish</button>
-{% if not test.is_completed %}
+<button type="button" class="btn btn-soft" data-print><i class="fa-solid fa-print me-1"></i> Chop etish</button>
+{% if not test.is_completed and 'enter_results' in can and not test.missing_results %}
 <form method="post" action="{% url 'labtest-complete' test.pk %}"
       data-confirm="Tahlil tugallangan deb belgilanadi va siz bajaruvchi sifatida qayd etilasiz."
       data-confirm-title="Tahlilni yakunlaysizmi?" data-confirm-ok="Ha, tugallandi">
@@ -50,6 +50,7 @@
             </div>
         </div>
 
+        {% if 'enter_results' in can %}
         <div class="card nm-no-print">
             <div class="card-header"><h2 class="card-title-sm"><i class="fa-solid fa-plus"></i> Natija kiritish</h2></div>
             <div class="card-body d-grid gap-2">
@@ -63,6 +64,7 @@
                 </a>
             </div>
         </div>
+        {% endif %}
     </div>
 
     <div class="col-xl-8">
@@ -77,7 +79,7 @@
             <div class="table-responsive">
                 <table class="table">
                     <thead>
-                        <tr><th>Oqsil</th><th>Qiymat</th><th>Me'yor</th><th>Baho</th><th>Talqin</th></tr>
+                        <tr><th>Oqsil</th><th>Qiymat</th><th>Me'yor</th><th>Baho</th><th>Talqin</th>{% if 'enter_results' in can %}<th class="nm-no-print"><span class="visually-hidden">Amallar</span></th>{% endif %}</tr>
                     </thead>
                     <tbody>
                         {% for result in results %}
@@ -101,6 +103,7 @@
                                 {% endif %}
                             </td>
                             <td class="small">{{ result.interpretation|default:"—" }}</td>
+                            {% if 'enter_results' in can %}<td class="text-end nm-no-print"><a href="{% url 'neuroprotein-update' result.pk %}" class="btn btn-sm btn-soft" title="Tuzatish" aria-label="{{ result.get_protein_type_display }} natijasini tuzatish"><i class="fa-solid fa-pen"></i></a></td>{% endif %}
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -108,7 +111,7 @@
             </div>
             {% else %}
             <div class="card-body">
-                {% url 'neuroprotein-create' test.pk as add_url %}
+                {% if 'enter_results' in can and test.test_type != 'blood' %}{% url 'neuroprotein-create' test.pk as add_url %}{% endif %}
                 {% include 'includes/empty_state.html' with icon='fa-atom' title="Natija kiritilmagan" action_url=add_url action_label="Natija kiritish" %}
             </div>
             {% endif %}
@@ -129,6 +132,7 @@
                     <div class="col-6 col-md-4"><div class="nm-metric"><div class="nm-metric-value">{{ result.glucose|num|default:"—" }}</div><div class="nm-metric-label">Glyukoza, mmol/L</div></div></div>
                     <div class="col-6 col-md-4"><div class="nm-metric"><div class="nm-metric-value">{{ result.creatinine|num|default:"—" }}</div><div class="nm-metric-label">Kreatinin, µmol/L</div></div></div>
                     <div class="col-12 col-md-4"><div class="nm-metric"><div class="nm-metric-value">{{ result.bilirubin|num|default:"—" }}</div><div class="nm-metric-label">Bilirubin, µmol/L</div></div></div>
+                    {% if 'enter_results' in can %}<div class="col-12 text-end nm-no-print"><a href="{% url 'blood-update' result.pk %}" class="btn btn-sm btn-soft"><i class="fa-solid fa-pen me-1"></i>Tuzatish</a></div>{% endif %}
                     {% if result.notes %}<div class="col-12 small text-body-secondary"><i class="fa-solid fa-note-sticky me-1"></i>{{ result.notes }}</div>{% endif %}
                 </div>
                 {% endfor %}

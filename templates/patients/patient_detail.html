@@ -20,13 +20,14 @@
 {% block page_subtitle %}Karta № {{ patient.medical_record_number }} · {{ patient.get_gender_display }} · {{ patient.age_in_days }} kunlik{% endblock %}
 
 {% block page_actions %}
-<button type="button" class="btn btn-soft" onclick="window.print()"><i class="fa-solid fa-print me-1"></i> Chop etish</button>
-<a href="{% url 'patient-update' patient.pk %}" class="btn btn-primary"><i class="fa-solid fa-pen me-1"></i> Tahrirlash</a>
+<button type="button" class="btn btn-soft" data-print><i class="fa-solid fa-print me-1"></i> Chop etish</button>
+{% if 'manage_patients' in can %}<a href="{% url 'patient-update' patient.pk %}" class="btn btn-primary"><i class="fa-solid fa-pen me-1"></i> Tahrirlash</a>{% endif %}
 {% endblock %}
 
 {% block content %}
 {# ---------- Tezkor amallar ---------- #}
 <div class="row g-3 mb-4 nm-no-print">
+    {% if active_session or 'manage_monitoring' in can %}
     <div class="col-sm-6 col-xl-3">
         {% if active_session %}
         <a href="{% url 'monitoring-session-detail' active_session.pk %}" class="card nm-action">
@@ -40,24 +41,31 @@
         </a>
         {% endif %}
     </div>
+    {% endif %}
+    {% if 'order_tests' in can %}
     <div class="col-sm-6 col-xl-3">
         <a href="{% url 'labtest-create' %}?patient={{ patient.pk }}" class="card nm-action">
             <span class="nm-icon-chip nm-icon-chip-sm bg-primary-subtle text-primary-emphasis"><i class="fa-solid fa-flask-vial"></i></span>
             <span><span class="nm-action-title d-block">Tahlil buyurtmasi</span><span class="nm-action-text">NSE, S100B, GFAP, qon</span></span>
         </a>
     </div>
+    {% endif %}
+    {% if 'write_history' in can %}
     <div class="col-sm-6 col-xl-3">
         <a href="{% url 'history-create' patient.pk %}" class="card nm-action">
             <span class="nm-icon-chip nm-icon-chip-sm bg-warning-subtle text-warning-emphasis"><i class="fa-solid fa-notes-medical"></i></span>
             <span><span class="nm-action-title d-block">Tarixga yozuv</span><span class="nm-action-text">Kuzatuv, ko'rik xulosasi</span></span>
         </a>
     </div>
+    {% endif %}
+    {% if 'manage_patients' in can %}
     <div class="col-sm-6 col-xl-3">
         <a href="{% url 'patient-update' patient.pk %}" class="card nm-action">
             <span class="nm-icon-chip nm-icon-chip-sm bg-secondary-subtle text-secondary-emphasis"><i class="fa-solid fa-hospital-user"></i></span>
             <span><span class="nm-action-title d-block">Holatni yangilash</span><span class="nm-action-text">Tashxis, chiqarish</span></span>
         </a>
     </div>
+    {% endif %}
 </div>
 
 <div class="row g-4">
@@ -180,7 +188,7 @@
                 <div class="card h-100">
                     <div class="card-header">
                         <h2 class="card-title-sm"><i class="fa-solid fa-flask-vial"></i> Tahlillar</h2>
-                        <a href="{% url 'labtest-create' %}?patient={{ patient.pk }}" class="btn btn-sm btn-soft nm-no-print"><i class="fa-solid fa-plus"></i></a>
+                        {% if 'order_tests' in can %}<a href="{% url 'labtest-create' %}?patient={{ patient.pk }}" class="btn btn-sm btn-soft nm-no-print" aria-label="Tahlil buyurtma qilish"><i class="fa-solid fa-plus"></i></a>{% endif %}
                     </div>
                     {% if lab_tests %}
                     <div>
@@ -199,6 +207,9 @@
                             {% endif %}
                         </a>
                         {% endfor %}
+                        {% if lab_test_count > lab_tests|length %}
+                        <a class="nm-list-item small justify-content-center" href="{% url 'labtest-list' %}?q={{ patient.medical_record_number|urlencode }}">Barcha {{ lab_test_count }} ta tahlilni ko'rish</a>
+                        {% endif %}
                     </div>
                     {% else %}
                     <div class="card-body">{% include 'includes/empty_state.html' with icon='fa-flask-vial' title="Tahlillar yo'q" %}</div>
@@ -209,8 +220,8 @@
                 <div class="card h-100">
                     <div class="card-header">
                         <h2 class="card-title-sm"><i class="fa-solid fa-heart-pulse"></i> Monitoring sessiyalari</h2>
-                        {% if not active_session %}
-                        <a href="{% url 'monitoring-session-create' %}?patient={{ patient.pk }}" class="btn btn-sm btn-soft nm-no-print"><i class="fa-solid fa-plus"></i></a>
+                        {% if not active_session and 'manage_monitoring' in can %}
+                        <a href="{% url 'monitoring-session-create' %}?patient={{ patient.pk }}" class="btn btn-sm btn-soft nm-no-print" aria-label="Monitoring boshlash"><i class="fa-solid fa-plus"></i></a>
                         {% endif %}
                     </div>
                     {% if sessions %}
@@ -241,7 +252,7 @@
         <div class="card">
             <div class="card-header">
                 <h2 class="card-title-sm"><i class="fa-solid fa-clock-rotate-left"></i> Tibbiy tarix</h2>
-                <a href="{% url 'history-create' patient.pk %}" class="btn btn-sm btn-soft nm-no-print"><i class="fa-solid fa-plus me-1"></i>Yozuv</a>
+                {% if 'write_history' in can %}<a href="{% url 'history-create' patient.pk %}" class="btn btn-sm btn-soft nm-no-print"><i class="fa-solid fa-plus me-1"></i>Yozuv</a>{% endif %}
             </div>
             <div class="card-body">
                 {% if histories %}
@@ -269,7 +280,7 @@
 
 {% block extra_js %}
 {% include 'includes/chartjs.html' %}
-<script>
+<script nonce="{{ request.csp_nonce }}">
     (NM.readJSON('protein-data') || []).forEach(function (s, i) {
         NM.chart(function (c, options) {
             var canvas = document.getElementById('proteinChart' + i);
